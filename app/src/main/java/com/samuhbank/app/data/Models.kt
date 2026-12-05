@@ -11,15 +11,16 @@ import java.util.Calendar
 import java.util.Locale
 
 data class GroupSettings(
-    val groupName: String = "Mera Bachat Samuh",
-    val presidentName: String = "Adhyaksh",
+    val groupName: String = "मेरा बचत समूह",
+    val presidentName: String = "अध्यक्ष",
     val monthlyAmount: Int = 100,
-    val startYm: Int = 202511 // November 2025
+    val startYm: Int = 202511 // नवंबर 2025
 )
 
 data class Member(
     val id: Long = 0,
     val name: String,
+    val husbandName: String = "",
     val phone: String = "",
     val photoBase64: String = "",
     val joinYm: Int = 202511,
@@ -31,7 +32,7 @@ data class Payment(
     val memberId: Long,
     val amount: Int,
     val monthsCount: Int,
-    val paidDate: String, // "YYYY-MM-DD" or "Purana Record"
+    val paidDate: String, // "YYYY-MM-DD" or legacy "Purana Record"
     val note: String = "",
     val coveredMonths: List<Int> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
@@ -56,9 +57,9 @@ data class MonthRegisterEntry(
 )
 
 object MonthUtil {
-    private val shortMonths = arrayOf(
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    private val hindiMonths = arrayOf(
+        "जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून",
+        "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"
     )
 
     fun currentYm(): Int {
@@ -102,17 +103,19 @@ object MonthUtil {
     fun formatYm(ym: Int): String {
         val y = ym / 100
         val m = (ym % 100).coerceIn(1, 12)
-        return "${shortMonths[m - 1]} $y"
+        return "${hindiMonths[m - 1]} $y"
     }
 
     fun formatDisplayDate(isoDate: String): String {
-        if (isoDate.isBlank() || isoDate == "Purana Record") return "Purana Record"
+        if (isoDate.isBlank() || isoDate == "Purana Record" || isoDate == "पुराना रिकॉर्ड") {
+            return "पुराना रिकॉर्ड"
+        }
         val parts = isoDate.split("-")
         if (parts.size != 3) return isoDate
         val y = parts[0]
         val m = parts[1].toIntOrNull()?.coerceIn(1, 12) ?: return isoDate
         val d = parts[2].toIntOrNull() ?: return isoDate
-        return String.format(Locale.US, "%02d %s %s", d, shortMonths[m - 1], y)
+        return String.format(Locale.US, "%02d %s %s", d, hindiMonths[m - 1], y)
     }
 
     fun formatRupees(amount: Int): String {

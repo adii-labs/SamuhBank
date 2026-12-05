@@ -15,7 +15,7 @@ object BackupManager {
 
             val root = JSONObject().apply {
                 put("app", "SamuhBank")
-                put("version", 1)
+                put("version", 2)
                 put("exported_at", MonthUtil.todayIso())
 
                 put("settings", JSONObject().apply {
@@ -30,6 +30,7 @@ object BackupManager {
                     membersArr.put(JSONObject().apply {
                         put("id", m.id)
                         put("name", m.name)
+                        put("husband_name", m.husbandName)
                         put("phone", m.phone)
                         put("photo_base64", m.photoBase64)
                         put("join_ym", m.joinYm)
@@ -59,9 +60,9 @@ object BackupManager {
             context.contentResolver.openOutputStream(uri)?.use { out ->
                 out.write(root.toString(2).toByteArray(Charsets.UTF_8))
                 out.flush()
-            } ?: return Result.failure(IllegalStateException("File open nahi ho saki"))
+            } ?: return Result.failure(IllegalStateException("फ़ाइल नहीं खुल सकी"))
 
-            Result.success("Backup save ho gaya! (${members.size} members, ${payments.size} entries)")
+            Result.success("बैकअप सेव हो गया")
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -71,17 +72,17 @@ object BackupManager {
         return try {
             val jsonStr = context.contentResolver.openInputStream(uri)?.use { input ->
                 input.bufferedReader(Charsets.UTF_8).readText()
-            } ?: return Result.failure(IllegalStateException("File read nahi ho saki"))
+            } ?: return Result.failure(IllegalStateException("फ़ाइल पढ़ी नहीं जा सकी"))
 
             val root = JSONObject(jsonStr)
             if (root.optString("app") != "SamuhBank") {
-                return Result.failure(IllegalArgumentException("Yeh SamuhBank ki sahi backup file nahi hai"))
+                return Result.failure(IllegalArgumentException("यह सही बैकअप फ़ाइल नहीं है"))
             }
 
             val sObj = root.getJSONObject("settings")
             val settings = GroupSettings(
-                groupName = sObj.optString("group_name", "Mera Bachat Samuh"),
-                presidentName = sObj.optString("president_name", "Adhyaksh"),
+                groupName = sObj.optString("group_name", "मेरा बचत समूह"),
+                presidentName = sObj.optString("president_name", "अध्यक्ष"),
                 monthlyAmount = sObj.optInt("monthly_amount", 100).coerceAtLeast(1),
                 startYm = sObj.optInt("start_ym", 202511)
             )
@@ -94,6 +95,7 @@ object BackupManager {
                     Member(
                         id = o.getLong("id"),
                         name = o.getString("name"),
+                        husbandName = o.optString("husband_name", ""),
                         phone = o.optString("phone", ""),
                         photoBase64 = o.optString("photo_base64", ""),
                         joinYm = o.optInt("join_ym", settings.startYm),
@@ -126,7 +128,7 @@ object BackupManager {
             }
 
             db.replaceAllDataFromBackup(settings, members, payments)
-            Result.success("Data wapas aa gaya! (${members.size} members, ${payments.size} entries)")
+            Result.success("डेटा वापस आ गया")
         } catch (e: Exception) {
             Result.failure(e)
         }

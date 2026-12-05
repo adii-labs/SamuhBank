@@ -18,10 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.samuhbank.app.data.GroupSettings
@@ -63,15 +64,10 @@ fun RegisterScreen(
     ) {
         item {
             Text(
-                text = "Mahina Register",
+                text = "महीना रजिस्टर",
                 color = SamuhColors.TextPrimary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Har mahine kisne kis tarikh ko jama kiya",
-                color = SamuhColors.TextSecondary,
-                fontSize = 13.sp
             )
         }
 
@@ -95,7 +91,7 @@ fun RegisterScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ChevronLeft,
-                                contentDescription = "Previous Month",
+                                contentDescription = "पिछला महीना",
                                 tint = if (canGoPrev) SamuhColors.TextPrimary else SamuhColors.BorderDark
                             )
                         }
@@ -109,7 +105,7 @@ fun RegisterScreen(
                             )
                             if (selectedYm != MonthUtil.currentYm()) {
                                 Text(
-                                    text = "Aaj ke mahine par jayein",
+                                    text = "आज के महीने पर जाएँ",
                                     color = SamuhColors.Sky,
                                     fontSize = 12.sp,
                                     modifier = Modifier.clickable { onChangeMonth(MonthUtil.currentYm()) }
@@ -120,7 +116,7 @@ fun RegisterScreen(
                         IconButton(onClick = { onChangeMonth(MonthUtil.nextMonth(selectedYm)) }) {
                             Icon(
                                 imageVector = Icons.Default.ChevronRight,
-                                contentDescription = "Next Month",
+                                contentDescription = "अगला महीना",
                                 tint = SamuhColors.TextPrimary
                             )
                         }
@@ -142,7 +138,7 @@ fun RegisterScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = "Jama: $paidCount / ${activeEntries.size}",
+                                    text = "जमा: $paidCount / ${activeEntries.size}",
                                     color = SamuhColors.Emerald,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -165,7 +161,7 @@ fun RegisterScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = "Baki: $unpaidCount",
+                                    text = "बाकी: $unpaidCount",
                                     color = if (unpaidCount > 0) SamuhColors.Amber else SamuhColors.TextSecondary,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
@@ -185,7 +181,7 @@ fun RegisterScreen(
         if (entries.isEmpty()) {
             item {
                 Text(
-                    text = "Koi member nahi mila. Home tab se members add karein.",
+                    text = "कोई सदस्य नहीं है",
                     color = SamuhColors.TextSecondary,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(16.dp)
@@ -217,7 +213,7 @@ fun RegisterScreen(
                         MemberAvatar(
                             name = entry.member.name,
                             photoBase64 = entry.member.photoBase64,
-                            size = 40.dp
+                            size = 42.dp
                         )
                         Spacer(Modifier.width(12.dp))
 
@@ -226,13 +222,15 @@ fun RegisterScreen(
                                 text = entry.member.name,
                                 color = SamuhColors.TextPrimary,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = when {
-                                    entry.isPaid -> "Tarikh: ${MonthUtil.formatDisplayDate(entry.paidDate ?: "")}"
-                                    entry.isBeforeJoin -> "Is mahine se pehle nahi jude the"
-                                    else -> "Is mahine ka jama baki hai"
+                                    entry.isPaid -> MonthUtil.formatDisplayDate(entry.paidDate ?: "")
+                                    entry.isBeforeJoin -> "पहले जुड़ी नहीं थीं"
+                                    else -> "बाकी है"
                                 },
                                 color = SamuhColors.TextSecondary,
                                 fontSize = 12.sp
@@ -244,7 +242,7 @@ fun RegisterScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Paid",
+                                        contentDescription = "जमा",
                                         tint = SamuhColors.Emerald,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -265,21 +263,23 @@ fun RegisterScreen(
                                 )
                             }
                             else -> {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { onQuickPayClick(entry.member) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = "Baki",
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "जमा",
                                         tint = SamuhColors.Amber,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    TextButton(onClick = { onQuickPayClick(entry.member) }) {
-                                        Text(
-                                            text = "+ Jama",
-                                            color = SamuhColors.Amber,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
-                                        )
-                                    }
+                                    Spacer(Modifier.width(2.dp))
+                                    Text(
+                                        text = "जमा",
+                                        color = SamuhColors.Amber,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
                                 }
                             }
                         }

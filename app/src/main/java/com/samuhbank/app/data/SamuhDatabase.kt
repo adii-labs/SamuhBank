@@ -10,7 +10,7 @@ class SamuhDatabase(context: Context) :
 
     companion object {
         private const val DB_NAME = "samuh_bank.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -27,6 +27,7 @@ class SamuhDatabase(context: Context) :
             CREATE TABLE members (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
+                husband_name TEXT DEFAULT '',
                 phone TEXT DEFAULT '',
                 photo_base64 TEXT DEFAULT '',
                 join_ym INTEGER NOT NULL DEFAULT 202511,
@@ -63,13 +64,15 @@ class SamuhDatabase(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Reserved for future schema migrations
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE members ADD COLUMN husband_name TEXT DEFAULT ''")
+        }
     }
 
     private fun insertDefaultSettings(db: SQLiteDatabase) {
         val defaults = mapOf(
-            "group_name" to "Mera Bachat Samuh",
-            "president_name" to "Adhyaksh",
+            "group_name" to "मेरा बचत समूह",
+            "president_name" to "अध्यक्ष",
             "monthly_amount" to "100",
             "start_ym" to "202511"
         )
@@ -92,8 +95,8 @@ class SamuhDatabase(context: Context) :
             }
         }
         return GroupSettings(
-            groupName = map["group_name"] ?: "Mera Bachat Samuh",
-            presidentName = map["president_name"] ?: "Adhyaksh",
+            groupName = map["group_name"] ?: "मेरा बचत समूह",
+            presidentName = map["president_name"] ?: "अध्यक्ष",
             monthlyAmount = map["monthly_amount"]?.toIntOrNull()?.coerceAtLeast(1) ?: 100,
             startYm = map["start_ym"]?.toIntOrNull() ?: 202511
         )
@@ -104,8 +107,8 @@ class SamuhDatabase(context: Context) :
         db.beginTransaction()
         try {
             val pairs = mapOf(
-                "group_name" to settings.groupName.trim().ifBlank { "Mera Bachat Samuh" },
-                "president_name" to settings.presidentName.trim().ifBlank { "Adhyaksh" },
+                "group_name" to settings.groupName.trim().ifBlank { "मेरा बचत समूह" },
+                "president_name" to settings.presidentName.trim().ifBlank { "अध्यक्ष" },
                 "monthly_amount" to settings.monthlyAmount.coerceAtLeast(1).toString(),
                 "start_ym" to settings.startYm.toString()
             )
@@ -127,7 +130,7 @@ class SamuhDatabase(context: Context) :
     fun getAllMembers(): List<Member> {
         val list = mutableListOf<Member>()
         readableDatabase.rawQuery(
-            "SELECT id, name, phone, photo_base64, join_ym, is_active FROM members WHERE is_active = 1 ORDER BY name COLLATE NOCASE ASC",
+            "SELECT id, name, husband_name, phone, photo_base64, join_ym, is_active FROM members WHERE is_active = 1 ORDER BY name COLLATE NOCASE ASC",
             null
         ).use { c ->
             while (c.moveToNext()) {
@@ -135,10 +138,11 @@ class SamuhDatabase(context: Context) :
                     Member(
                         id = c.getLong(0),
                         name = c.getString(1),
-                        phone = c.getString(2) ?: "",
-                        photoBase64 = c.getString(3) ?: "",
-                        joinYm = c.getInt(4),
-                        isActive = c.getInt(5) == 1
+                        husbandName = c.getString(2) ?: "",
+                        phone = c.getString(3) ?: "",
+                        photoBase64 = c.getString(4) ?: "",
+                        joinYm = c.getInt(5),
+                        isActive = c.getInt(6) == 1
                     )
                 )
             }
@@ -146,9 +150,16 @@ class SamuhDatabase(context: Context) :
         return list
     }
 
-    fun addMember(name: String, phone: String, photoBase64: String, joinYm: Int): Long {
+    fun addMember(
+        name: String,
+        husbandName: String,
+        phone: String,
+        photoBase64: String,
+        joinYm: Int
+    ): Long {
         val cv = ContentValues().apply {
             put("name", name.trim())
+            put("husband_name", husbandName.trim())
             put("phone", phone.trim())
             put("photo_base64", photoBase64)
             put("join_ym", joinYm)
@@ -160,6 +171,7 @@ class SamuhDatabase(context: Context) :
     fun updateMember(member: Member) {
         val cv = ContentValues().apply {
             put("name", member.name.trim())
+            put("husband_name", member.husbandName.trim())
             put("phone", member.phone.trim())
             put("photo_base64", member.photoBase64)
             put("join_ym", member.joinYm)
@@ -195,10 +207,6 @@ class SamuhDatabase(context: Context) :
         return map
     }
 
-    /**
-     * Returns the next [monthsCount] unpaid months starting chronologically from member's joinYm.
-     * Example: if Oct & Nov are unpaid and member pays 1 month in Dec, this returns [202610].
-     */
     fun previewNextUnpaidMonths(member: Member, monthsCount: Int): List<Int> {
         if (monthsCount <= 0) return emptyList()
         val paidSet = getPaidMonthsMap(member.id).keys
@@ -410,7 +418,6 @@ class SamuhDatabase(context: Context) :
             db.delete("members", null, null)
             db.delete("settings", null, null)
 
-            // Save settings
             val pairs = mapOf(
                 "group_name" to settings.groupName,
                 "president_name" to settings.presidentName,
@@ -425,11 +432,11 @@ class SamuhDatabase(context: Context) :
                 db.insert("settings", null, cv)
             }
 
-            // Preserve original member IDs so payments map cleanly
             for (m in members) {
                 val cv = ContentValues().apply {
                     put("id", m.id)
                     put("name", m.name)
+                    put("husband_name", m.husbandName)
                     put("phone", m.phone)
                     put("photo_base64", m.photoBase64)
                     put("join_ym", m.joinYm)
@@ -438,7 +445,6 @@ class SamuhDatabase(context: Context) :
                 db.insert("members", null, cv)
             }
 
-            // Restore payments & covered months
             for (p in payments) {
                 val pCv = ContentValues().apply {
                     put("id", p.id)

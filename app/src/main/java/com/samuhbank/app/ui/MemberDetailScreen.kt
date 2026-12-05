@@ -1,6 +1,11 @@
 package com.samuhbank.app.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -42,10 +48,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.samuhbank.app.data.GroupSettings
 import com.samuhbank.app.data.Member
 import com.samuhbank.app.data.MemberSummary
@@ -67,6 +75,32 @@ fun MemberDetailScreen(
     val context = LocalContext.current
     var paymentToDelete by remember { mutableStateOf<Payment?>(null) }
     var showDeleteMemberConfirm by remember { mutableStateOf(false) }
+
+    val cleanPhone = remember(summary.member.phone) {
+        summary.member.phone.filter { it.isDigit() || it == '+' }
+    }
+
+    fun openDialer(number: String) {
+        val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
+        context.startActivity(dialIntent)
+    }
+
+    fun placeDirectCall(number: String) {
+        try {
+            val callIntent = Intent(Intent.ACTION_CALL, Uri.parse("tel:$number"))
+            context.startActivity(callIntent)
+        } catch (_: SecurityException) {
+            openDialer(number)
+        }
+    }
+
+    val callPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (cleanPhone.isNotBlank()) {
+            if (granted) placeDirectCall(cleanPhone) else openDialer(cleanPhone)
+        }
+    }
 
     val currentYm = remember { MonthUtil.currentYm() }
     val endYm = maxOf(currentYm, summary.paidMonths.maxOrNull() ?: currentYm)
@@ -90,12 +124,12 @@ fun MemberDetailScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = "वापस",
                         tint = SamuhColors.TextPrimary
                     )
                 }
                 Text(
-                    text = "Member Khata",
+                    text = "सदस्य खाता",
                     color = SamuhColors.TextPrimary,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
@@ -107,20 +141,24 @@ fun MemberDetailScreen(
                         putExtra(Intent.EXTRA_TEXT, text)
                         type = "text/plain"
                     }
-                    context.startActivity(Intent.createChooser(sendIntent, "Hisaab Share Karein"))
+                    context.startActivity(Intent.createChooser(sendIntent, "हिसाब शेयर करें"))
                 }) {
-                    Icon(Icons.Default.Share, contentDescription = "Share", tint = SamuhColors.Sky)
+                    Icon(Icons.Default.Share, contentDescription = "शेयर", tint = SamuhColors.Sky)
                 }
                 IconButton(onClick = { onEditMember(summary.member) }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit", tint = SamuhColors.TextSecondary)
+                    Icon(Icons.Default.Edit, contentDescription = "बदलें", tint = SamuhColors.TextSecondary)
                 }
                 IconButton(onClick = { showDeleteMemberConfirm = true }) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = SamuhColors.Red.copy(alpha = 0.85f))
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "हटाएँ",
+                        tint = SamuhColors.Red.copy(alpha = 0.85f)
+                    )
                 }
             }
         }
 
-        // Member Header Card
+        // Member Header Card with Direct Call Button
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,6 +185,13 @@ fun MemberDetailScreen(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
+                        if (summary.member.husbandName.isNotBlank()) {
+                            Text(
+                                text = "पति: ${summary.member.husbandName}",
+                                color = SamuhColors.TextSecondary,
+                                fontSize = 13.sp
+                            )
+                        }
                         if (summary.member.phone.isNotBlank()) {
                             Text(
                                 text = summary.member.phone,
@@ -155,11 +200,47 @@ fun MemberDetailScreen(
                             )
                         }
                         Text(
-                            text = "Shuruat: ${MonthUtil.formatYm(summary.member.joinYm)}",
+                            text = "शुरुआत: ${MonthUtil.formatYm(summary.member.joinYm)}",
                             color = SamuhColors.Sky,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
+                    }
+
+                    if (cleanPhone.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.CALL_PHONE
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    placeDirectCall(cleanPhone)
+                                } else {
+                                    callPermissionLauncher.launch(Manifest.permission.CALL_PHONE)
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SamuhColors.EmeraldBg,
+                                contentColor = SamuhColors.Emerald
+                            ),
+                            border = BorderStroke(1.dp, SamuhColors.Emerald.copy(alpha = 0.6f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Call,
+                                contentDescription = "कॉल करें",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "कॉल",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -172,19 +253,19 @@ fun MemberDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 StatMiniCard(
-                    title = "Total Jama",
+                    title = "कुल जमा",
                     value = MonthUtil.formatRupees(summary.totalPaidAmount),
                     valueColor = SamuhColors.Emerald,
                     modifier = Modifier.weight(1f)
                 )
                 StatMiniCard(
-                    title = "Paid Mahine",
+                    title = "जमा माह",
                     value = "${summary.paidMonths.size}",
                     valueColor = SamuhColors.Sky,
                     modifier = Modifier.weight(1f)
                 )
                 StatMiniCard(
-                    title = "Aaj Tak Baki",
+                    title = "बाकी राशि",
                     value = MonthUtil.formatRupees(summary.pendingAmount),
                     valueColor = if (summary.pendingAmount > 0) SamuhColors.Amber else SamuhColors.Emerald,
                     modifier = Modifier.weight(1f)
@@ -203,7 +284,7 @@ fun MemberDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "Baki Mahine (${summary.pendingMonths.size} mahine • ${MonthUtil.formatRupees(summary.pendingAmount)})",
+                            text = "बाकी महीने • ${summary.pendingMonths.size} माह • ${MonthUtil.formatRupees(summary.pendingAmount)}",
                             color = SamuhColors.Amber,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -235,8 +316,8 @@ fun MemberDetailScreen(
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Paisa Jama Karein (Agla: ${MonthUtil.formatYm(summary.nextUnpaidYm)})",
-                    fontSize = 14.sp,
+                    text = "पैसा जमा करें",
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -252,7 +333,7 @@ fun MemberDetailScreen(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "Har Mahine Ka Status",
+                        text = "हर महीने की स्थिति",
                         color = SamuhColors.TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
@@ -289,7 +370,7 @@ fun MemberDetailScreen(
         // Payment History Header
         item {
             Text(
-                text = "Jama History (Kab-Kab Kitna Diya)",
+                text = "जमा इतिहास",
                 color = SamuhColors.TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -306,7 +387,7 @@ fun MemberDetailScreen(
                     border = BorderStroke(1.dp, SamuhColors.BorderDark)
                 ) {
                     Text(
-                        text = "Abhi tak koi jama entry nahi hai.",
+                        text = "अभी तक कोई जमा नहीं है",
                         color = SamuhColors.TextSecondary,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(18.dp)
@@ -337,26 +418,26 @@ fun MemberDetailScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "(${payment.monthsCount} mahine)",
+                                    text = "• ${payment.monthsCount} माह",
                                     color = SamuhColors.TextSecondary,
                                     fontSize = 12.sp
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Jama Tarikh: ${MonthUtil.formatDisplayDate(payment.paidDate)}",
+                                text = "तारीख: ${MonthUtil.formatDisplayDate(payment.paidDate)}",
                                 color = SamuhColors.TextPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Mahine: ${payment.coveredMonths.joinToString(", ") { MonthUtil.formatYm(it) }}",
+                                text = payment.coveredMonths.joinToString(", ") { MonthUtil.formatYm(it) },
                                 color = SamuhColors.Sky,
                                 fontSize = 12.sp
                             )
                             if (payment.note.isNotBlank()) {
                                 Text(
-                                    text = "Note: ${payment.note}",
+                                    text = "नोट: ${payment.note}",
                                     color = SamuhColors.TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -366,7 +447,7 @@ fun MemberDetailScreen(
                         IconButton(onClick = { paymentToDelete = payment }) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete Payment",
+                                contentDescription = "एंट्री हटाएँ",
                                 tint = SamuhColors.TextSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -384,10 +465,10 @@ fun MemberDetailScreen(
         AlertDialog(
             onDismissRequest = { paymentToDelete = null },
             containerColor = SamuhColors.CardDark,
-            title = { Text("Entry Hatayein?", color = SamuhColors.TextPrimary) },
+            title = { Text("एंट्री हटाएँ?", color = SamuhColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "${MonthUtil.formatRupees(p.amount)} (${p.coveredMonths.joinToString(", ") { MonthUtil.formatYm(it) }}) ki entry delete karni hai?",
+                    "${MonthUtil.formatRupees(p.amount)} • ${p.coveredMonths.joinToString(", ") { MonthUtil.formatYm(it) }} की एंट्री हटानी है?",
                     color = SamuhColors.TextSecondary
                 )
             },
@@ -396,12 +477,12 @@ fun MemberDetailScreen(
                     onDeletePayment(p.id)
                     paymentToDelete = null
                 }) {
-                    Text("Haan, Delete Karein", color = SamuhColors.Red, fontWeight = FontWeight.Bold)
+                    Text("हटाएँ", color = SamuhColors.Red, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { paymentToDelete = null }) {
-                    Text("Cancel", color = SamuhColors.TextSecondary)
+                    Text("नहीं", color = SamuhColors.TextSecondary)
                 }
             }
         )
@@ -412,10 +493,10 @@ fun MemberDetailScreen(
         AlertDialog(
             onDismissRequest = { showDeleteMemberConfirm = false },
             containerColor = SamuhColors.CardDark,
-            title = { Text("Member Delete Karein?", color = SamuhColors.TextPrimary) },
+            title = { Text("सदस्य हटाएँ?", color = SamuhColors.TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "${summary.member.name} aur unki saari payment entries hamesha ke liye delete ho jayengi.",
+                    "${summary.member.name} और उनका सारा हिसाब हमेशा के लिए हट जाएगा।",
                     color = SamuhColors.TextSecondary
                 )
             },
@@ -424,12 +505,12 @@ fun MemberDetailScreen(
                     showDeleteMemberConfirm = false
                     onDeleteMember(summary.member.id)
                 }) {
-                    Text("Delete", color = SamuhColors.Red, fontWeight = FontWeight.Bold)
+                    Text("हटाएँ", color = SamuhColors.Red, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteMemberConfirm = false }) {
-                    Text("Cancel", color = SamuhColors.TextSecondary)
+                    Text("नहीं", color = SamuhColors.TextSecondary)
                 }
             }
         )
@@ -440,7 +521,7 @@ fun MemberDetailScreen(
 private fun StatMiniCard(
     title: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color,
+    valueColor: Color,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -466,22 +547,25 @@ private fun buildStatementText(
     payments: List<Payment>
 ): String {
     val sb = StringBuilder()
-    sb.appendLine("*${settings.groupName} — Khata Statement*")
-    sb.appendLine("Member: ${summary.member.name}")
-    sb.appendLine("Shuruat: ${MonthUtil.formatYm(summary.member.joinYm)}")
-    sb.appendLine("Total Jama: ${MonthUtil.formatRupees(summary.totalPaidAmount)} (${summary.paidMonths.size} mahine)")
+    sb.appendLine("*${settings.groupName} — खाता विवरण*")
+    sb.appendLine("सदस्य: ${summary.member.name}")
+    if (summary.member.husbandName.isNotBlank()) {
+        sb.appendLine("पति: ${summary.member.husbandName}")
+    }
+    sb.appendLine("शुरुआत: ${MonthUtil.formatYm(summary.member.joinYm)}")
+    sb.appendLine("कुल जमा: ${MonthUtil.formatRupees(summary.totalPaidAmount)} • ${summary.paidMonths.size} माह")
     if (summary.pendingMonths.isNotEmpty()) {
-        sb.appendLine("Aaj Tak Baki: ${MonthUtil.formatRupees(summary.pendingAmount)} (${summary.pendingMonths.size} mahine)")
-        sb.appendLine("Baki Mahine: ${summary.pendingMonths.joinToString(", ") { MonthUtil.formatYm(it) }}")
+        sb.appendLine("बाकी राशि: ${MonthUtil.formatRupees(summary.pendingAmount)} • ${summary.pendingMonths.size} माह")
+        sb.appendLine("बाकी महीने: ${summary.pendingMonths.joinToString(", ") { MonthUtil.formatYm(it) }}")
     } else {
-        sb.appendLine("Aaj Tak Baki: ₹0 (Clear)")
+        sb.appendLine("बाकी राशि: ₹0 • पूरा जमा")
     }
     if (payments.isNotEmpty()) {
         sb.appendLine()
-        sb.appendLine("Jama History:")
+        sb.appendLine("जमा इतिहास:")
         for (p in payments) {
             val months = p.coveredMonths.joinToString(", ") { MonthUtil.formatYm(it) }
-            sb.appendLine("• ${MonthUtil.formatDisplayDate(p.paidDate)} — ${MonthUtil.formatRupees(p.amount)} ($months)")
+            sb.appendLine("• ${MonthUtil.formatDisplayDate(p.paidDate)} — ${MonthUtil.formatRupees(p.amount)} • $months")
         }
     }
     return sb.toString().trim()

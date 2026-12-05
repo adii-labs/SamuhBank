@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -57,7 +58,7 @@ fun DashboardScreen(
     onQuickPayClick: (Member) -> Unit,
     onAddMemberClick: () -> Unit
 ) {
-    var filterTab by remember { mutableIntStateOf(0) } // 0=Sabhi, 1=Baki Wale, 2=Clear
+    var filterTab by remember { mutableIntStateOf(0) } // 0=सभी, 1=बाकी, 2=जमा
     val currentYm = remember { MonthUtil.currentYm() }
 
     val totalFund = summaries.sumOf { it.totalPaidAmount }
@@ -98,11 +99,14 @@ fun DashboardScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Adhyaksh: ${settings.presidentName} • ${MonthUtil.formatYm(currentYm)}",
+                        text = "अध्यक्ष: ${settings.presidentName} • ${MonthUtil.formatYm(currentYm)}",
                         color = SamuhColors.TextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = onAddMemberClick,
                     shape = RoundedCornerShape(12.dp),
@@ -111,12 +115,17 @@ fun DashboardScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.PersonAdd,
-                        contentDescription = "Add Member",
+                        contentDescription = "सदस्य जोड़ें",
                         tint = SamuhColors.Emerald,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Member", color = SamuhColors.Emerald, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "सदस्य",
+                        color = SamuhColors.Emerald,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -131,11 +140,10 @@ fun DashboardScreen(
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        text = "TOTAL SAMUH JAMA (${MonthUtil.formatYm(settings.startYm)} se aaj tak)",
+                        text = "कुल समूह जमा",
                         color = SamuhColors.TextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -145,26 +153,26 @@ fun DashboardScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Kul Sadasya: ${summaries.size}",
-                            color = SamuhColors.TextSecondary,
-                            fontSize = 13.sp
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Group,
+                            contentDescription = null,
+                            tint = SamuhColors.TextSecondary,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Mahina Dar: ${MonthUtil.formatRupees(settings.monthlyAmount)}",
+                            text = "सदस्य: ${summaries.size}",
                             color = SamuhColors.TextSecondary,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
         }
 
-        // Two-column KPI Row: Total Baki & This Month Status
+        // Two-column KPI Row
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -181,9 +189,9 @@ fun DashboardScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = "AAJ TAK BAKI",
+                            text = "आज तक बाकी",
                             color = SamuhColors.TextSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(4.dp))
@@ -194,7 +202,7 @@ fun DashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (pendingMembersCount > 0) "$pendingMembersCount logon ka baki" else "Sabka clear hai!",
+                            text = if (pendingMembersCount > 0) "$pendingMembersCount सदस्य बाकी" else "सबका पूरा जमा",
                             color = SamuhColors.TextSecondary,
                             fontSize = 12.sp
                         )
@@ -209,9 +217,9 @@ fun DashboardScreen(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            text = MonthUtil.formatYm(currentYm).uppercase(),
+                            text = MonthUtil.formatYm(currentYm),
                             color = SamuhColors.TextSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(Modifier.height(4.dp))
@@ -222,7 +230,7 @@ fun DashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Logon ne jama kiya",
+                            text = "जमा हो गया",
                             color = SamuhColors.TextSecondary,
                             fontSize = 12.sp
                         )
@@ -231,22 +239,22 @@ fun DashboardScreen(
             }
         }
 
-        // Filter Chips
+        // Filter Chips (clean, no parentheses)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val tabs = listOf(
-                    "Sabhi (${summaries.size})",
-                    "Baki ($pendingMembersCount)",
-                    "Clear (${summaries.size - pendingMembersCount})"
+                    "सभी ${summaries.size}",
+                    "बाकी $pendingMembersCount",
+                    "पूरा ${summaries.size - pendingMembersCount}"
                 )
                 tabs.forEachIndexed { idx, label ->
                     FilterChip(
                         selected = filterTab == idx,
                         onClick = { filterTab = idx },
-                        label = { Text(label, fontSize = 13.sp) },
+                        label = { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = SamuhColors.Emerald.copy(alpha = 0.2f),
                             selectedLabelColor = SamuhColors.Emerald,
@@ -280,31 +288,27 @@ fun DashboardScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Abhi koi member add nahi hai",
+                            text = "अभी कोई सदस्य नहीं है",
                             color = SamuhColors.TextPrimary,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Apne samuh ke 10-12 logon ka naam add karein aur Nov 2025 se hisaab shuru karein.",
-                            color = SamuhColors.TextSecondary,
-                            fontSize = 13.sp
-                        )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = onAddMemberClick,
-                            colors = ButtonDefaults.buttonColors(containerColor = SamuhColors.Emerald)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SamuhColors.Emerald,
+                                contentColor = SamuhColors.BgDark
+                            )
                         ) {
                             Icon(Icons.Default.PersonAdd, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Pehla Member Jodein", fontWeight = FontWeight.Bold)
+                            Text("सदस्य जोड़ें", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         } else {
-            // Member List
             items(filtered, key = { it.member.id }) { summary ->
                 MemberSummaryCard(
                     summary = summary,
@@ -360,9 +364,18 @@ private fun MemberSummaryCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(3.dp))
+                if (summary.member.husbandName.isNotBlank()) {
+                    Text(
+                        text = "पति: ${summary.member.husbandName}",
+                        color = SamuhColors.TextSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Total Jama: ${MonthUtil.formatRupees(summary.totalPaidAmount)} (${summary.paidMonths.size} mahine)",
+                    text = "जमा: ${MonthUtil.formatRupees(summary.totalPaidAmount)} • ${summary.paidMonths.size} माह",
                     color = SamuhColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -386,7 +399,7 @@ private fun MemberSummaryCard(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = "${summary.pendingMonths.size} Mahine Baki (${MonthUtil.formatRupees(summary.pendingAmount)})",
+                                    text = "${summary.pendingMonths.size} माह बाकी • ${MonthUtil.formatRupees(summary.pendingAmount)}",
                                     color = SamuhColors.Amber,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -400,7 +413,7 @@ private fun MemberSummaryCard(
                             color = SamuhColors.SkyBg
                         ) {
                             Text(
-                                text = "Clear + ${summary.advanceMonths.size} Mahina Advance",
+                                text = "पूरा + ${summary.advanceMonths.size} माह एडवांस",
                                 color = SamuhColors.Sky,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -425,7 +438,7 @@ private fun MemberSummaryCard(
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Text(
-                                    text = "Aaj Tak Clear",
+                                    text = "पूरा जमा",
                                     color = SamuhColors.Emerald,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -450,11 +463,11 @@ private fun MemberSummaryCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Jama",
+                        contentDescription = "जमा",
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(2.dp))
-                    Text("Jama", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(3.dp))
+                    Text("जमा", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

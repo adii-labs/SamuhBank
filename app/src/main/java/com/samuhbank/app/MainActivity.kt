@@ -56,16 +56,14 @@ class MainActivity : ComponentActivity() {
 private fun SamuhBankApp(db: SamuhDatabase) {
     val context = LocalContext.current
 
-    // Trigger refresh whenever DB mutates
     var refreshKey by remember { mutableIntStateOf(0) }
-    var currentTab by remember { mutableIntStateOf(0) } // 0=Hisaab, 1=Mahina, 2=Backup/Settings
+    var currentTab by remember { mutableIntStateOf(0) } // 0=हिसाब, 1=महीना, 2=सेटिंग
     var selectedYm by remember { mutableIntStateOf(MonthUtil.currentYm()) }
     var activeMemberId by remember { mutableStateOf<Long?>(null) }
 
     var showAddMemberDialog by remember { mutableStateOf(false) }
     var editingMember by remember { mutableStateOf<Member?>(null) }
     var payingMember by remember { mutableStateOf<Member?>(null) }
-    var backupStatusMsg by remember { mutableStateOf<String?>(null) }
 
     val settings = remember(refreshKey) { db.getSettings() }
     val summaries = remember(refreshKey) { db.getAllMemberSummaries() }
@@ -77,9 +75,8 @@ private fun SamuhBankApp(db: SamuhDatabase) {
     ) { uri ->
         if (uri != null) {
             val res = BackupManager.exportBackupToUri(context, db, uri)
-            val msg = res.getOrElse { "Backup fail hua: ${it.message}" }
-            backupStatusMsg = msg
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            val msg = res.getOrElse { "बैकअप नहीं हो सका" }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -89,13 +86,12 @@ private fun SamuhBankApp(db: SamuhDatabase) {
     ) { uri ->
         if (uri != null) {
             val res = BackupManager.importBackupFromUri(context, db, uri)
-            val msg = res.getOrElse { "Restore fail hua: ${it.message}" }
-            backupStatusMsg = msg
+            val msg = res.getOrElse { "फ़ाइल सही नहीं है" }
             if (res.isSuccess) {
                 activeMemberId = null
                 refreshKey++
             }
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -114,22 +110,22 @@ private fun SamuhBankApp(db: SamuhDatabase) {
                     NavigationBarItem(
                         selected = currentTab == 0,
                         onClick = { currentTab = 0 },
-                        icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Hisaab") },
-                        label = { Text("Hisaab") },
+                        icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "हिसाब") },
+                        label = { Text("हिसाब") },
                         colors = navItemColors()
                     )
                     NavigationBarItem(
                         selected = currentTab == 1,
                         onClick = { currentTab = 1 },
-                        icon = { Icon(Icons.Default.CalendarMonth, contentDescription = "Mahina") },
-                        label = { Text("Mahina") },
+                        icon = { Icon(Icons.Default.CalendarMonth, contentDescription = "महीना") },
+                        label = { Text("महीना") },
                         colors = navItemColors()
                     )
                     NavigationBarItem(
                         selected = currentTab == 2,
                         onClick = { currentTab = 2 },
-                        icon = { Icon(Icons.Default.Settings, contentDescription = "Backup") },
-                        label = { Text("Backup") },
+                        icon = { Icon(Icons.Default.Settings, contentDescription = "सेटिंग") },
+                        label = { Text("सेटिंग") },
                         colors = navItemColors()
                     )
                 }
@@ -156,12 +152,12 @@ private fun SamuhBankApp(db: SamuhDatabase) {
                         db.deleteMember(id)
                         activeMemberId = null
                         refreshKey++
-                        Toast.makeText(context, "Member delete ho gaya", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "सदस्य हटा दिया गया", Toast.LENGTH_SHORT).show()
                     },
                     onDeletePayment = { paymentId ->
                         db.deletePayment(paymentId)
                         refreshKey++
-                        Toast.makeText(context, "Payment entry delete ho gayi", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "एंट्री हटा दी गई", Toast.LENGTH_SHORT).show()
                     }
                 )
             } else {
@@ -183,7 +179,6 @@ private fun SamuhBankApp(db: SamuhDatabase) {
                     )
                     2 -> SettingsScreen(
                         settings = settings,
-                        statusMessage = backupStatusMsg,
                         onExportBackup = {
                             exportLauncher.launch("SamuhBank_Backup_${MonthUtil.todayIso()}.json")
                         },
@@ -193,8 +188,7 @@ private fun SamuhBankApp(db: SamuhDatabase) {
                         onSaveSettings = { updated ->
                             db.saveSettings(updated)
                             refreshKey++
-                            backupStatusMsg = "Settings save ho gayi!"
-                            Toast.makeText(context, "Settings save ho gayi!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "सेटिंग सेव हो गई", Toast.LENGTH_SHORT).show()
                         }
                     )
                 }
@@ -208,11 +202,11 @@ private fun SamuhBankApp(db: SamuhDatabase) {
             initialMember = null,
             defaultJoinYm = settings.startYm,
             onDismiss = { showAddMemberDialog = false },
-            onSave = { name, phone, photo, joinYm ->
-                db.addMember(name, phone, photo, joinYm)
+            onSave = { name, husbandName, phone, photo, joinYm ->
+                db.addMember(name, husbandName, phone, photo, joinYm)
                 showAddMemberDialog = false
                 refreshKey++
-                Toast.makeText(context, "$name add ho gaye!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "$name जुड़ गईं", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -223,16 +217,24 @@ private fun SamuhBankApp(db: SamuhDatabase) {
             initialMember = m,
             defaultJoinYm = settings.startYm,
             onDismiss = { editingMember = null },
-            onSave = { name, phone, photo, joinYm ->
-                db.updateMember(m.copy(name = name, phone = phone, photoBase64 = photo, joinYm = joinYm))
+            onSave = { name, husbandName, phone, photo, joinYm ->
+                db.updateMember(
+                    m.copy(
+                        name = name,
+                        husbandName = husbandName,
+                        phone = phone,
+                        photoBase64 = photo,
+                        joinYm = joinYm
+                    )
+                )
                 editingMember = null
                 refreshKey++
-                Toast.makeText(context, "Member update ho gaya!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "जानकारी अपडेट हो गई", Toast.LENGTH_SHORT).show()
             }
         )
     }
 
-    // Record Payment Dialog (FIFO)
+    // Record Payment Dialog
     payingMember?.let { m ->
         RecordPaymentDialog(
             member = m,
@@ -240,11 +242,10 @@ private fun SamuhBankApp(db: SamuhDatabase) {
             previewMonthsProvider = { count -> db.previewNextUnpaidMonths(m, count) },
             onDismiss = { payingMember = null },
             onConfirm = { monthsCount, paidDate, note ->
-                val paidMonths = db.recordPaymentFifo(m, monthsCount, paidDate, note)
+                db.recordPaymentFifo(m, monthsCount, paidDate, note)
                 payingMember = null
                 refreshKey++
-                val coveredStr = paidMonths.joinToString(", ") { MonthUtil.formatYm(it) }
-                Toast.makeText(context, "Jama ho gaya: $coveredStr", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, "जमा हो गया", Toast.LENGTH_SHORT).show()
             }
         )
     }

@@ -4,10 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,10 +18,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.samuhbank.app.R
 import com.samuhbank.app.data.MonthUtil
 
 object SamuhColors {
@@ -71,14 +72,6 @@ fun MemberAvatar(
     size: Dp = 46.dp
 ) {
     val bitmap = remember(photoBase64) { MonthUtil.decodeBase64ToBitmap(photoBase64) }
-    val initials = remember(name) {
-        val parts = name.trim().split(" ").filter { it.isNotBlank() }
-        when {
-            parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
-            parts.size == 1 -> parts[0].take(2).uppercase()
-            else -> "?"
-        }
-    }
 
     if (bitmap != null) {
         Image(
@@ -99,11 +92,13 @@ fun MemberAvatar(
                 .background(SamuhColors.CardElevated)
                 .border(1.5.dp, SamuhColors.BorderDark, CircleShape)
         ) {
-            Text(
-                text = initials,
-                color = SamuhColors.Sky,
-                fontWeight = FontWeight.Bold,
-                fontSize = (size.value * 0.36f).sp
+            Image(
+                painter = painterResource(id = R.drawable.ic_woman_avatar),
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding((size.value * 0.08f).dp)
             )
         }
     }
