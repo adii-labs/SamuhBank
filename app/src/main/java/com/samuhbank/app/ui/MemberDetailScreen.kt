@@ -4,11 +4,16 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,12 +28,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -38,22 +46,33 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import com.samuhbank.app.data.BackupManager
 import com.samuhbank.app.data.GroupSettings
 import com.samuhbank.app.data.Member
 import com.samuhbank.app.data.MemberSummary
@@ -75,6 +94,19 @@ fun MemberDetailScreen(
     val context = LocalContext.current
     var paymentToDelete by remember { mutableStateOf<Payment?>(null) }
     var showDeleteMemberConfirm by remember { mutableStateOf(false) }
+    var showPhotoPreview by remember { mutableStateOf(false) }
+
+    val hasPhoto = summary.member.photoBase64.isNotBlank()
+
+    val savePhotoSafLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { uri ->
+        if (uri != null && hasPhoto) {
+            val res = BackupManager.writeBase64PhotoToUri(context, summary.member.photoBase64, uri)
+            val msg = res.getOrElse { "फ़ोटो सेव नहीं हो सकी" }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val cleanPhone = remember(summary.member.phone) {
         summary.member.phone.filter { it.isDigit() || it == '+' }
@@ -158,7 +190,7 @@ fun MemberDetailScreen(
             }
         }
 
-        // Member Header Card with Direct Call Button
+        // Member Header Card with clickable photo & Direct Call Button
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -172,11 +204,20 @@ fun MemberDetailScreen(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MemberAvatar(
-                        name = summary.member.name,
-                        photoBase64 = summary.member.photoBase64,
-                        size = 62.dp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .then(
+                                if (hasPhoto) Modifier.clickable { showPhotoPreview = true }
+                                else Modifier
+                            )
+                    ) {
+                        MemberAvatar(
+                            name = summary.member.name,
+                            photoBase64 = summary.member.photoBase64,
+                            size = 62.dp
+                        )
+                    }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -458,6 +499,135 @@ fun MemberDetailScreen(
         }
 
         item { Spacer(Modifier.height(32.dp)) }
+    }
+
+    // Full-screen Photo Preview Dialog with Pinch-to-Zoom & Save button
+    if (showPhotoPreview && hasPhoto) {
+        val bitmap = remember(summary.member.photoBase64) {
+            MonthUtil.decodeBase64ToBitmap(summary.member.photoBase64)
+        }
+        if (bitmap != null) {
+            var scale by remember { mutableFloatStateOf(1f) }
+            var offsetX by remember { mutableFloatStateOf(0f) }
+            var offsetY by remember { mutableFloatStateOf(0f) }
+
+            Dialog(
+                onDismissRequest = { showPhotoPreview = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xF5050A14))
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Top bar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = summary.member.name,
+                                color = SamuhColors.TextPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            IconButton(
+                                onClick = { showPhotoPreview = false },
+                                colors = IconButtonDefaults.iconButtonColors(
+                                    containerColor = SamuhColors.CardElevated,
+                                    contentColor = SamuhColors.TextPrimary
+                                )
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "बंद करें")
+                            }
+                        }
+
+                        // Zoomable Image Area
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(horizontal = 16.dp)
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        val newScale = (scale * zoom).coerceIn(1f, 3.5f)
+                                        scale = newScale
+                                        if (newScale > 1f) {
+                                            offsetX += pan.x
+                                            offsetY += pan.y
+                                        } else {
+                                            offsetX = 0f
+                                            offsetY = 0f
+                                        }
+                                    }
+                                }
+                        ) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = summary.member.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offsetX,
+                                        translationY = offsetY
+                                    )
+                            )
+                        }
+
+                        // Bottom Save Button
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 22.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    val res = BackupManager.saveBase64PhotoToGallery(
+                                        context,
+                                        summary.member.photoBase64
+                                    )
+                                    if (res.isSuccess) {
+                                        Toast.makeText(
+                                            context,
+                                            res.getOrNull() ?: "फ़ोटो सेव हो गई",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        savePhotoSafLauncher.launch("SamuhBank_${System.currentTimeMillis()}.jpg")
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SamuhColors.Emerald,
+                                    contentColor = SamuhColors.BgDark
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("सेव करें", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // Confirm Delete Payment

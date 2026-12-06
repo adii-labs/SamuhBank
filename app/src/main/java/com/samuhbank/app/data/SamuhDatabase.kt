@@ -85,6 +85,17 @@ class SamuhDatabase(context: Context) :
         }
     }
 
+    fun isEmpty(): Boolean {
+        var count = 0
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM members", null).use { c ->
+            if (c.moveToFirst()) count += c.getInt(0)
+        }
+        readableDatabase.rawQuery("SELECT COUNT(*) FROM payments", null).use { c ->
+            if (c.moveToFirst()) count += c.getInt(0)
+        }
+        return count == 0
+    }
+
     // --- Settings ---
 
     fun getSettings(): GroupSettings {
@@ -274,11 +285,24 @@ class SamuhDatabase(context: Context) :
         }
     }
 
+    /**
+     * Returns member payments strictly date-wise (newest YYYY-MM-DD at the top).
+     * Legacy "Purana Record" entries without dates always stay at the bottom.
+     */
     fun getPaymentsForMember(memberId: Long): List<Payment> {
         val payments = mutableListOf<Payment>()
         val db = readableDatabase
         db.rawQuery(
-            "SELECT id, member_id, amount, months_count, paid_date, note, created_at FROM payments WHERE member_id = ? ORDER BY paid_date DESC, id DESC",
+            """
+            SELECT id, member_id, amount, months_count, paid_date, note, created_at
+            FROM payments
+            WHERE member_id = ?
+            ORDER BY
+                CASE WHEN paid_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' THEN 0 ELSE 1 END ASC,
+                paid_date DESC,
+                created_at DESC,
+                id DESC
+            """.trimIndent(),
             arrayOf(memberId.toString())
         ).use { c ->
             while (c.moveToNext()) {

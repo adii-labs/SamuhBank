@@ -62,6 +62,16 @@ fun SettingsScreen(
     var startYm by remember(settings.startYm) { mutableIntStateOf(settings.startYm) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
+    val parsedAmount = monthlyAmountText.toIntOrNull()
+    val isValid = groupName.trim().isNotEmpty() &&
+        presidentName.trim().isNotEmpty() &&
+        parsedAmount != null && parsedAmount >= 1
+    val hasChanges = groupName.trim() != settings.groupName ||
+        presidentName.trim() != settings.presidentName ||
+        (parsedAmount != null && parsedAmount != settings.monthlyAmount) ||
+        startYm != settings.startYm
+    val canSave = isValid && hasChanges
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -168,22 +178,27 @@ fun SettingsScreen(
 
                     Button(
                         onClick = {
-                            onSaveSettings(
-                                GroupSettings(
-                                    groupName = groupName.trim().ifBlank { "मेरा बचत समूह" },
-                                    presidentName = presidentName.trim().ifBlank { "अध्यक्ष" },
-                                    monthlyAmount = monthlyAmountText.toIntOrNull()?.coerceAtLeast(1) ?: 100,
-                                    startYm = startYm
+                            if (canSave) {
+                                onSaveSettings(
+                                    GroupSettings(
+                                        groupName = groupName.trim(),
+                                        presidentName = presidentName.trim(),
+                                        monthlyAmount = parsedAmount!!,
+                                        startYm = startYm
+                                    )
                                 )
-                            )
+                            }
                         },
+                        enabled = canSave,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SamuhColors.Indigo,
-                            contentColor = SamuhColors.TextPrimary
+                            contentColor = SamuhColors.TextPrimary,
+                            disabledContainerColor = SamuhColors.CardElevated,
+                            disabledContentColor = SamuhColors.TextSecondary.copy(alpha = 0.5f)
                         )
                     ) {
                         Icon(Icons.Default.Save, contentDescription = null)
@@ -194,7 +209,7 @@ fun SettingsScreen(
             }
         }
 
-        // Minimal, discreet icon-only Backup & Restore row (avoids accidental taps)
+        // Manual icon-only Backup & Restore row (kept intact alongside live auto-backup)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),

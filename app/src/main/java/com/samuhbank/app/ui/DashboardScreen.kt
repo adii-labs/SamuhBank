@@ -58,7 +58,7 @@ fun DashboardScreen(
     onQuickPayClick: (Member) -> Unit,
     onAddMemberClick: () -> Unit
 ) {
-    var filterTab by remember { mutableIntStateOf(0) } // 0=सभी, 1=बाकी, 2=जमा
+    var filterTab by remember { mutableIntStateOf(0) } // 0=सभी, 1=बाकी, 2=पूरा
     val currentYm = remember { MonthUtil.currentYm() }
 
     val totalFund = summaries.sumOf { it.totalPaidAmount }
@@ -239,7 +239,7 @@ fun DashboardScreen(
             }
         }
 
-        // Filter Chips (clean, no parentheses)
+        // Filter Chips
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -360,6 +360,7 @@ private fun MemberSummaryCard(
                     text = summary.member.name,
                     color = SamuhColors.TextPrimary,
                     fontSize = 16.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -368,16 +369,17 @@ private fun MemberSummaryCard(
                     Text(
                         text = "पति: ${summary.member.husbandName}",
                         color = SamuhColors.TextSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = "जमा: ${MonthUtil.formatRupees(summary.totalPaidAmount)} • ${summary.paidMonths.size} माह",
                     color = SamuhColors.TextSecondary,
-                    fontSize = 12.sp
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp
                 )
                 Spacer(Modifier.height(5.dp))
 

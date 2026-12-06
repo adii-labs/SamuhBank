@@ -127,7 +127,7 @@ object MonthUtil {
         return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val original = BitmapFactory.decodeStream(stream) ?: return ""
-                val maxSize = 256
+                val maxSize = 600
                 val ratio = minOf(
                     maxSize.toFloat() / original.width,
                     maxSize.toFloat() / original.height,
@@ -137,7 +137,7 @@ object MonthUtil {
                 val targetH = (original.height * ratio).toInt().coerceAtLeast(1)
                 val scaled = Bitmap.createScaledBitmap(original, targetW, targetH, true)
                 val out = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 82, out)
                 if (scaled != original) scaled.recycle()
                 original.recycle()
                 Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)

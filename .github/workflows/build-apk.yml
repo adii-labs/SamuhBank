@@ -30,11 +30,11 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release-apk
-          cp app/build/outputs/apk/debug/app-debug.apk release-apk/SamuhBank-v1.1.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-apk/SamuhBank-v1.2.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SamuhBank-APK-v1.1.0
-          path: release-apk/SamuhBank-v1.1.0.apk
+          name: SamuhBank-APK-v1.2.0
+          path: release-apk/SamuhBank-v1.2.0.apk
           retention-days: 30
